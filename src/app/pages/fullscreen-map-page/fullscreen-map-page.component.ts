@@ -11,6 +11,7 @@ import { DecimalPipe, JsonPipe } from '@angular/common';
 import { environment } from '../../../environments/environment';
 
 mapboxgl.accessToken = environment.mapboxKey;
+mapboxgl.workerUrl = '/mapbox-gl-csp-worker.js';
 
 @Component({
   selector: 'app-fullscreen-map-page',
