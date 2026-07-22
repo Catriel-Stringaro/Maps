@@ -9,22 +9,37 @@
     @for (marker of markers(); track marker.id) {
 
     <div
-      class="form-control"
-      (click)="flyToMarker(marker.mapboxMarker.getLngLat())"
-      (dblclick)="deleteMarker(marker)"
+      class="flex items-center gap-2 rounded border border-gray-200 p-2 hover:bg-gray-50"
     >
-      <label class="label cursor-pointer">
-        <span class="label-text text-black text-xs">
-          {{ marker.mapboxMarker.getLngLat() | json }}
-        </span>
-        <input
-          type="radio"
-          name="radio-10"
-          class="radio"
-          [style]="{ backgroundColor: marker.mapboxMarker._color }"
-          checked="checked"
-        />
-      </label>
+      <span
+        class="inline-block h-3 w-3 shrink-0 rounded-full"
+        [style]="{ backgroundColor: marker.mapboxMarker._color }"
+      ></span>
+
+      <button
+        type="button"
+        class="flex-1 truncate text-left text-xs text-black"
+        (click)="flyToMarker(marker.mapboxMarker.getLngLat())"
+        title="Ir al marcador (doble click para eliminar)"
+        (dblclick)="deleteMarker(marker)"
+      >
+        {{ marker.mapboxMarker.getLngLat().lat | number: '1.4-4' }},
+        {{ marker.mapboxMarker.getLngLat().lng | number: '1.4-4' }}
+      </button>
+
+      @if (marker.savedPropertyId) {
+      <span class="badge badge-success gap-1 text-xs" title="Guardado como propiedad">
+        ✓ Guardado
+      </span>
+      } @else {
+      <button
+        type="button"
+        class="btn btn-xs btn-outline"
+        (click)="selectMarker(marker)"
+      >
+        Guardar
+      </button>
+      }
     </div>
     } @empty {
     <div class="flex justify-center items-center bg-blue-100 rounded py-5">
@@ -33,3 +48,55 @@
     }
   </div>
 </section>
+
+<dialog #saveModal class="modal">
+  <div class="modal-box bg-white text-black">
+    <h3 class="text-lg font-bold text-black mb-2">Guardar como propiedad</h3>
+
+    <div class="flex flex-col gap-2">
+      <input
+        type="text"
+        placeholder="Nombre"
+        class="input input-bordered bg-white text-black placeholder-gray-400"
+        [ngModel]="markerForm().name"
+        (ngModelChange)="updateFormField('name', $event)"
+      />
+      <textarea
+        placeholder="Descripción"
+        class="textarea textarea-bordered bg-white text-black placeholder-gray-400"
+        [ngModel]="markerForm().description"
+        (ngModelChange)="updateFormField('description', $event)"
+      ></textarea>
+      <input
+        type="number"
+        placeholder="Precio"
+        class="input input-bordered bg-white text-black placeholder-gray-400"
+        [ngModel]="markerForm().price"
+        (ngModelChange)="updateFormField('price', $event)"
+      />
+      <input
+        type="text"
+        placeholder="Tags separados por coma"
+        class="input input-bordered bg-white text-black placeholder-gray-400"
+        [ngModel]="markerForm().tags"
+        (ngModelChange)="updateFormField('tags', $event)"
+      />
+    </div>
+
+    <div class="modal-action">
+      <button type="button" class="btn" (click)="closeForm()">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="saveMarkerAsProperty()"
+      >
+        Guardar
+      </button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button (click)="closeForm()">close</button>
+  </form>
+</dialog>

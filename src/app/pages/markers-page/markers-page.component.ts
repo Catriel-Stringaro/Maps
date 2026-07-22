@@ -2,30 +2,52 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  inject,
   signal,
   viewChild,
 } from '@angular/core';
 import mapboxgl, { LngLatLike } from 'mapbox-gl';
 import { environment } from '../../../environments/environment';
 import { v4 as UUIDv4 } from 'uuid';
-import { JsonPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { PropertiesService } from '../../services/properties.service';
 
 mapboxgl.accessToken = environment.mapboxKey;
 
 interface Marker {
   id: string;
   mapboxMarker: mapboxgl.Marker;
+  savedPropertyId: string | null;
+}
+
+interface MarkerForm {
+  name: string;
+  description: string;
+  price: number;
+  tags: string;
 }
 
 @Component({
   selector: 'app-markers-page',
-  imports: [JsonPipe],
+  imports: [DecimalPipe, FormsModule],
   templateUrl: './markers-page.component.html',
 })
 export class MarkersPageComponent implements AfterViewInit {
+  propertiesService = inject(PropertiesService);
+
   divElement = viewChild<ElementRef>('map');
   map = signal<mapboxgl.Map | null>(null);
   markers = signal<Marker[]>([]);
+
+  selectedMarker = signal<Marker | null>(null);
+  markerForm = signal<MarkerForm>({
+    name: '',
+    description: '',
+    price: 0,
+    tags: '',
+  });
+  saveModal = viewChild<ElementRef<HTMLDialogElement>>('saveModal');
 
   async ngAfterViewInit() {
     if (!this.divElement()?.nativeElement) return;
@@ -79,6 +101,7 @@ export class MarkersPageComponent implements AfterViewInit {
     const newMarker: Marker = {
       id: UUIDv4(),
       mapboxMarker: mapboxMarker,
+      savedPropertyId: null,
     };
 
     // this.markers.set([newMarker, ...this.markers()])
@@ -97,11 +120,59 @@ export class MarkersPageComponent implements AfterViewInit {
 
   deleteMarker(marker: Marker) {
     if (!this.map()) return;
-    const map = this.map()!;
 
     marker.mapboxMarker.remove();
 
+    if (marker.savedPropertyId) {
+      this.propertiesService.removeHouse(marker.savedPropertyId);
+    }
+
     this.markers.set(this.markers().filter((m) => m.id !== marker.id));
-    // this.markers.update(this.markers().filter((m) => m.id !== marker.id));
+
+    if (this.selectedMarker()?.id === marker.id) {
+      this.closeForm();
+    }
+  }
+
+  selectMarker(marker: Marker) {
+    this.selectedMarker.set(marker);
+    this.markerForm.set({ name: '', description: '', price: 0, tags: '' });
+    this.saveModal()?.nativeElement.showModal();
+  }
+
+  closeForm() {
+    this.saveModal()?.nativeElement.close();
+    this.selectedMarker.set(null);
+  }
+
+  updateFormField<K extends keyof MarkerForm>(field: K, value: MarkerForm[K]) {
+    this.markerForm.set({ ...this.markerForm(), [field]: value });
+  }
+
+  saveMarkerAsProperty() {
+    const marker = this.selectedMarker();
+    const form = this.markerForm();
+    if (!marker || !form.name.trim()) return;
+
+    const lngLat = marker.mapboxMarker.getLngLat();
+
+    const propertyId = this.propertiesService.addHouse({
+      name: form.name,
+      description: form.description,
+      price: form.price,
+      lngLat: { lng: lngLat.lng, lat: lngLat.lat },
+      tags: form.tags
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    });
+
+    this.markers.update((markers) =>
+      markers.map((m) =>
+        m.id === marker.id ? { ...m, savedPropertyId: propertyId } : m
+      )
+    );
+
+    this.closeForm();
   }
 }
